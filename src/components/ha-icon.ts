@@ -68,7 +68,7 @@ export class HaIcon extends LitElement {
       this.icon &&
       !MDI_PREFIXES.includes(this.icon.split(":", 1)[0])
     ) {
-      this._reloadCustomIcon();
+      this.requestUpdate("icon");
     }
   }
 
@@ -76,8 +76,6 @@ export class HaIcon extends LitElement {
     super.disconnectedCallback();
     this._unsubCustomIconset?.();
   }
-
-  private _reloadCustomIcon = () => this.requestUpdate("icon", undefined);
 
   public willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
@@ -121,9 +119,8 @@ export class HaIcon extends LitElement {
 
     if (!MDI_PREFIXES.includes(iconPrefix)) {
       if (this.isConnected) {
-        this._unsubCustomIconset = subscribeCustomIconset(
-          iconPrefix,
-          this._reloadCustomIcon
+        this._unsubCustomIconset = subscribeCustomIconset(iconPrefix, () =>
+          this.requestUpdate("icon")
         );
       }
       const customIcon = customIcons[iconPrefix];
