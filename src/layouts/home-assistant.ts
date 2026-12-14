@@ -116,28 +116,6 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
     super.willUpdate(changedProps);
     const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
     if (
-      changedProps.has("hass") &&
-      this.hass?.config &&
-      !oldHass?.config &&
-      !this.hass.config.safe_mode &&
-      window.__haLoadExtraModules
-    ) {
-      this.hass.connection.subscribeMessage<{
-        change_type: "added" | "removed";
-        item: { type: "module" | "es5"; url: string };
-      }>(
-        ({ change_type, item }) => {
-          if (
-            change_type === "added" &&
-            (item.type === "module" || __BUILD__ === "legacy")
-          ) {
-            reloadWhenClean();
-          }
-        },
-        { type: "frontend/subscribe_extra_js" }
-      );
-    }
-    if (
       this._databaseMigration === undefined &&
       changedProps.has("hass") &&
       this.hass?.config &&
@@ -442,6 +420,23 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
       const { auth, conn } = result;
       this._checkUpdate(conn);
       this.initializeHass(auth, conn);
+      if (window.__haLoadExtraModules) {
+        conn.subscribeMessage<{
+          change_type: "added" | "removed";
+          item: { type: "module" | "es5"; url: string };
+        }>(
+          ({ change_type, item }) => {
+            if (
+              change_type === "added" &&
+              this.hass?.config?.safe_mode === false &&
+              (item.type === "module" || __BUILD__ === "legacy")
+            ) {
+              reloadWhenClean();
+            }
+          },
+          { type: "frontend/subscribe_extra_js" }
+        );
+      }
     } catch (_err: any) {
       this._renderInitInfo(true);
     }

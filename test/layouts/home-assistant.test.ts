@@ -89,7 +89,7 @@ describe("extra JavaScript updates", () => {
     window.isDirtyState = false;
   });
 
-  it("reloads for a new module after unsaved edits are cleared", () => {
+  it("reloads for a new module after unsaved edits are cleared", async () => {
     const reload = vi.fn();
     vi.stubGlobal("location", { ...location, reload });
     vi.stubGlobal("__BUILD__", "modern");
@@ -99,16 +99,18 @@ describe("extra JavaScript updates", () => {
       string,
       any
     >;
-    el.checkDataBaseMigration = vi.fn();
-    el.hass = {
-      connection: { subscribeMessage },
-      config: { safe_mode: false },
-    };
-    el.willUpdate(new Map([["hass", undefined]]));
+    const conn = { subscribeMessage };
+    vi.stubGlobal("hassConnection", Promise.resolve({ conn }));
+    el._checkUpdate = vi.fn();
+    el.initializeHass = vi.fn();
+    await el._initializeHass();
     const [notify, command] = subscribeMessage.mock.calls[0];
     expect(command).toEqual({ type: "frontend/subscribe_extra_js" });
 
     const item = { type: "module", url: "/spook.js" };
+    el.hass = { config: { safe_mode: true } };
+    notify({ change_type: "added", item });
+    el.hass = { config: { safe_mode: false } };
     notify({ change_type: "removed", item });
     notify({ change_type: "added", item: { ...item, type: "es5" } });
     expect(reload).not.toHaveBeenCalled();
