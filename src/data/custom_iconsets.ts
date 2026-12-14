@@ -6,8 +6,26 @@ interface CustomIconsetsWindow {
 
 const customIconsetsWindow = window as CustomIconsetsWindow;
 
-if (!("customIconsets" in customIconsetsWindow)) {
-  customIconsetsWindow.customIconsets = {};
-}
+const customIconsetChanges = new EventTarget();
 
-export const customIconsets = customIconsetsWindow.customIconsets!;
+export const observeCustomIconsets = <T>(sets: Record<string, T>) =>
+  new Proxy(sets, {
+    set(target, prefix, value) {
+      const updated = Reflect.set(target, prefix, value);
+      if (updated && typeof prefix === "string") {
+        customIconsetChanges.dispatchEvent(new Event(prefix));
+      }
+      return updated;
+    },
+  });
+
+export const subscribeCustomIconset = (
+  prefix: string,
+  onChange: () => void
+) => {
+  customIconsetChanges.addEventListener(prefix, onChange);
+  return () => customIconsetChanges.removeEventListener(prefix, onChange);
+};
+
+export const customIconsets = (customIconsetsWindow.customIconsets =
+  observeCustomIconsets(customIconsetsWindow.customIconsets ?? {}));

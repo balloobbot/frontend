@@ -1,6 +1,26 @@
 import type { Connection } from "home-assistant-js-websocket";
 import type { ShortcutItem } from "./home_shortcuts";
 
+export type ExtraJsType = "module" | "es5";
+
+interface ExtraJsUpdate {
+  change_type: "added" | "removed";
+  item: { type: ExtraJsType; url: string };
+}
+
+export const subscribeExtraJs = (
+  conn: Connection,
+  load: (type: ExtraJsType, url: string) => void
+) =>
+  conn.subscribeMessage<ExtraJsUpdate>(
+    ({ change_type, item }) => {
+      if (change_type === "added") {
+        load(item.type, item.url);
+      }
+    },
+    { type: "frontend/subscribe_extra_js" }
+  );
+
 export interface SurveyInteraction {
   date: string;
   action: "opened" | "dismissed";

@@ -50,7 +50,7 @@ Built on `LitElement`. Shows an icon by name, like `mdi:home`, and loads its pat
 
 - `state.1` Renders nothing without an icon name.
 - `state.2` An unknown prefix renders a legacy `iron-icon`, which the frontend doesn't provide.
-- `state.3` Mismatch: legacy mode is only turned off for Material Design Icons. Changing from an unknown prefix to a custom icon set keeps rendering the legacy element.
+- `state.3` A custom icon replaces the legacy icon when its set becomes available.
 
 **Behaviour** `[review]`
 

@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import template from "lodash.template";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { subscribeExtraJs } from "../../src/data/frontend";
 import patterns from "../../src/util/stale-build-patterns.json";
 
 const repoRoot = path.resolve(
@@ -74,7 +75,10 @@ describe("index.html extra modules", () => {
         // eslint-disable-next-line no-new-func
         new Function("window", "_ls", "loadModule", extraModulesScript())(
           win,
-          (src) => started.push(src),
+          (src) => {
+            started.push(src);
+            return {};
+          },
           (src) => {
             started.push(src);
             return Promise.resolve();
@@ -85,6 +89,33 @@ describe("index.html extra modules", () => {
       runAppEntry: () => import("../../src/resources/scoped-registry-ready"),
     };
   };
+
+  it("loads an added module and runs each legacy script only once", async () => {
+    const { started, runIndexScript, runAppEntry } = setup(false);
+    runIndexScript();
+    await runAppEntry();
+
+    const subscribeMessage = vi.fn();
+    subscribeExtraJs({ subscribeMessage }, window.__haLoadExtraJs);
+    const [notify, command] = subscribeMessage.mock.calls[0];
+    expect(command).toEqual({ type: "frontend/subscribe_extra_js" });
+
+    const legacy = { type: "es5", url: "/local/legacy.js" };
+    const icons = { type: "module", url: "/local/icons.js" };
+    const extra = { type: "es5", url: "/local/extra.js" };
+    notify({ change_type: "added", item: legacy });
+    notify({ change_type: "added", item: icons });
+    notify({ change_type: "removed", item: icons });
+    notify({ change_type: "added", item: extra });
+    notify({ change_type: "added", item: extra });
+
+    expect(started).toEqual([
+      "/local/card.js",
+      "/local/legacy.js",
+      "/local/icons.js",
+      "/local/extra.js",
+    ]);
+  });
 
   it.each([
     ["modern", true, ["/local/card.js"]],

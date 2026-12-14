@@ -10,6 +10,7 @@ import type { LocalizeFunc } from "../common/translations/localize";
 import { decodeMoreInfoUrl } from "../common/url/more-info-query-params";
 import { extractSearchParamsObject } from "../common/url/search-params";
 import { afterNextRender } from "../common/util/render-status";
+import { subscribeExtraJs } from "../data/frontend";
 import { fetchHttpConfig } from "../data/http";
 import type { HttpConfigState } from "../data/http";
 import type { WindowWithPreloads } from "../data/preloads";
@@ -105,6 +106,15 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
   protected willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
     const oldHass = changedProps.get("hass") as HomeAssistant | undefined;
+    if (
+      changedProps.has("hass") &&
+      this.hass?.config &&
+      !oldHass?.config &&
+      !this.hass.config.safe_mode &&
+      window.__haLoadExtraJs
+    ) {
+      subscribeExtraJs(this.hass.connection, window.__haLoadExtraJs);
+    }
     if (
       this._databaseMigration === undefined &&
       changedProps.has("hass") &&
