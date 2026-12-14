@@ -93,7 +93,6 @@ describe("extra JavaScript updates", () => {
     const reload = vi.fn();
     vi.stubGlobal("location", { ...location, reload });
     vi.stubGlobal("__BUILD__", "modern");
-    vi.stubGlobal("__haLoadExtraModules", vi.fn());
     const subscribeMessage = vi.fn();
     const el = document.createElement("home-assistant") as unknown as Record<
       string,

@@ -420,23 +420,21 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
       const { auth, conn } = result;
       this._checkUpdate(conn);
       this.initializeHass(auth, conn);
-      if (window.__haLoadExtraModules) {
-        conn.subscribeMessage<{
-          change_type: "added" | "removed";
-          item: { type: "module" | "es5"; url: string };
-        }>(
-          ({ change_type, item }) => {
-            if (
-              change_type === "added" &&
-              this.hass?.config?.safe_mode === false &&
-              (item.type === "module" || __BUILD__ === "legacy")
-            ) {
-              reloadWhenClean();
-            }
-          },
-          { type: "frontend/subscribe_extra_js" }
-        );
-      }
+      conn.subscribeMessage<{
+        change_type: "added" | "removed";
+        item: { type: "module" | "es5"; url: string };
+      }>(
+        ({ change_type, item }) => {
+          if (
+            change_type === "added" &&
+            this.hass?.config?.safe_mode === false &&
+            (item.type === "module" || __BUILD__ === "legacy")
+          ) {
+            reloadWhenClean();
+          }
+        },
+        { type: "frontend/subscribe_extra_js" }
+      );
     } catch (_err: any) {
       this._renderInitInfo(true);
     }
