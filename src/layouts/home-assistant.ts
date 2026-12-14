@@ -10,7 +10,6 @@ import type { LocalizeFunc } from "../common/translations/localize";
 import { decodeMoreInfoUrl } from "../common/url/more-info-query-params";
 import { extractSearchParamsObject } from "../common/url/search-params";
 import { afterNextRender } from "../common/util/render-status";
-import { subscribeExtraJs } from "../data/frontend";
 import { fetchHttpConfig } from "../data/http";
 import type { HttpConfigState } from "../data/http";
 import type { WindowWithPreloads } from "../data/preloads";
@@ -35,6 +34,16 @@ import {
 } from "../util/register-service-worker";
 import "./ha-init-page";
 import "./home-assistant-main";
+
+const reloadWhenClean = () => {
+  if (window.isDirtyState) {
+    window.addEventListener("dirty-state-changed", reloadWhenClean, {
+      once: true,
+    });
+    return;
+  }
+  location.reload();
+};
 
 const useHash = __DEMO__;
 const curPath = () =>
@@ -111,9 +120,22 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
       this.hass?.config &&
       !oldHass?.config &&
       !this.hass.config.safe_mode &&
-      window.__haLoadExtraJs
+      window.__haLoadExtraModules
     ) {
-      subscribeExtraJs(this.hass.connection, window.__haLoadExtraJs);
+      this.hass.connection.subscribeMessage<{
+        change_type: "added" | "removed";
+        item: { type: "module" | "es5"; url: string };
+      }>(
+        ({ change_type, item }) => {
+          if (
+            change_type === "added" &&
+            (item.type === "module" || __BUILD__ === "legacy")
+          ) {
+            reloadWhenClean();
+          }
+        },
+        { type: "frontend/subscribe_extra_js" }
+      );
     }
     if (
       this._databaseMigration === undefined &&

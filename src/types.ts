@@ -21,7 +21,6 @@ import type { FloorRegistryEntry } from "./data/floor_registry";
 import type {
   CoreFrontendSystemData,
   CoreFrontendUserData,
-  ExtraJsType,
 } from "./data/frontend";
 import type {
   FrontendLocaleData,
@@ -46,7 +45,6 @@ declare global {
   var __haIntlPolyfill: Promise<void> | undefined;
   // Handshake between the app entry and the extra modules in index.html
   var __haScopedRegistryReady: boolean | undefined;
-  var __haLoadExtraJs: ((type: ExtraJsType, url: string) => void) | undefined;
   var __haLoadExtraModules: (() => void) | undefined;
   /* eslint-enable @typescript-eslint/naming-convention */
 

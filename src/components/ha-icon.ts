@@ -3,8 +3,8 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { fireEvent } from "../common/dom/fire_event";
 import { debounce } from "../common/util/debounce";
+import type { CustomIcon } from "../data/custom_icons";
 import { customIcons } from "../data/custom_icons";
-import { subscribeCustomIconset } from "../data/custom_iconsets";
 import type { Chunks, Icons } from "../data/iconsets";
 import {
   MDI_PREFIXES,
@@ -59,29 +59,9 @@ export class HaIcon extends LitElement {
 
   @state() private _legacy = false;
 
-  private _unsubCustomIconset?: () => void;
-
-  public connectedCallback() {
-    super.connectedCallback();
-    if (
-      this.hasUpdated &&
-      this.icon &&
-      !MDI_PREFIXES.includes(this.icon.split(":", 1)[0])
-    ) {
-      this.requestUpdate("icon");
-    }
-  }
-
-  public disconnectedCallback() {
-    super.disconnectedCallback();
-    this._unsubCustomIconset?.();
-  }
-
   public willUpdate(changedProps: PropertyValues<this>) {
     super.willUpdate(changedProps);
     if (changedProps.has("icon")) {
-      this._unsubCustomIconset?.();
-      this._unsubCustomIconset = undefined;
       this._path = undefined;
       this._secondaryPath = undefined;
       this._viewBox = undefined;
@@ -118,24 +98,14 @@ export class HaIcon extends LitElement {
     }
 
     if (!MDI_PREFIXES.includes(iconPrefix)) {
-      if (this.isConnected) {
-        this._unsubCustomIconset = subscribeCustomIconset(iconPrefix, () =>
-          this.requestUpdate("icon")
-        );
-      }
       const customIcon = customIcons[iconPrefix];
-      this._legacy = !customIcon;
-      if (typeof customIcon?.getIcon === "function") {
-        const icon = await customIcon.getIcon(iconName);
-        if (
-          this.icon === requestedIcon &&
-          customIcons[iconPrefix]?.getIcon === customIcon.getIcon
-        ) {
-          this._path = icon.path;
-          this._secondaryPath = icon.secondaryPath;
-          this._viewBox = icon.viewBox;
+      if (customIcon) {
+        if (customIcon && typeof customIcon.getIcon === "function") {
+          this._setCustomPath(customIcon.getIcon(iconName), requestedIcon);
         }
+        return;
       }
+      this._legacy = true;
       return;
     }
 
@@ -206,6 +176,19 @@ export class HaIcon extends LitElement {
       delete chunks[chunk];
     });
     debouncedWriteCache();
+  }
+
+  private async _setCustomPath(
+    promise: Promise<CustomIcon>,
+    requestedIcon: string
+  ) {
+    const icon = await promise;
+    if (this.icon !== requestedIcon) {
+      return;
+    }
+    this._path = icon.path;
+    this._secondaryPath = icon.secondaryPath;
+    this._viewBox = icon.viewBox;
   }
 
   private async _setPath(

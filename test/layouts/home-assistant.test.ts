@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { navigate } from "../../src/common/navigate";
 import { reloadForUpdate } from "../../src/util/recover-stale-build";
 
@@ -80,5 +80,50 @@ describe("home-assistant reload for an update", () => {
 
     expect(navigate).not.toHaveBeenCalled();
     expect(reloadForUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("extra JavaScript updates", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.isDirtyState = false;
+  });
+
+  it("reloads for a new module after unsaved edits are cleared", () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...location, reload });
+    vi.stubGlobal("__BUILD__", "modern");
+    vi.stubGlobal("__haLoadExtraModules", vi.fn());
+    const subscribeMessage = vi.fn();
+    const el = document.createElement("home-assistant") as unknown as Record<
+      string,
+      any
+    >;
+    el.checkDataBaseMigration = vi.fn();
+    el.hass = {
+      connection: { subscribeMessage },
+      config: { safe_mode: false },
+    };
+    el.willUpdate(new Map([["hass", undefined]]));
+    const [notify, command] = subscribeMessage.mock.calls[0];
+    expect(command).toEqual({ type: "frontend/subscribe_extra_js" });
+
+    const item = { type: "module", url: "/spook.js" };
+    notify({ change_type: "removed", item });
+    notify({ change_type: "added", item: { ...item, type: "es5" } });
+    expect(reload).not.toHaveBeenCalled();
+
+    notify({ change_type: "added", item });
+    expect(reload).toHaveBeenCalledOnce();
+    reload.mockClear();
+
+    window.isDirtyState = true;
+    notify({ change_type: "added", item });
+    notify({ change_type: "added", item: { ...item, url: "/icons.js" } });
+    expect(reload).not.toHaveBeenCalled();
+
+    window.isDirtyState = false;
+    window.dispatchEvent(new Event("dirty-state-changed"));
+    expect(reload).toHaveBeenCalledOnce();
   });
 });

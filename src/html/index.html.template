@@ -150,32 +150,21 @@
 
     <% if (obj.hassUrl === "") { %>
       <script>
-        var loadedExtraScripts = new Set();
-        window.__haLoadExtraJs = function (type, url) {
-          if (type === "es5") {
-            if (!window.latestJS && !loadedExtraScripts.has(url)) {
-              loadedExtraScripts.add(url);
-              _ls(url).onerror = function () {
-                loadedExtraScripts.delete(url);
-              };
-            }
-            return;
-          }
-          // Caught, or the boot recovery guard reads it as a stale build.
-          import(url).catch(function (err) {
-            console.error("Failed to load extra module " + url, err);
-          });
-        };
         // The app entry calls this right after it installs the scoped custom
         // element registry polyfill, so extra modules define their elements in
         // the registry that the app uses.
         window.__haLoadExtraModules = function () {
           {%- for extra_module in extra_modules -%}
-          window.__haLoadExtraJs("module", "{{ extra_module }}");
+          // Caught, or the boot recovery guard reads it as a stale build.
+          import("{{ extra_module }}").catch(function (err) {
+            console.error("Failed to load extra module {{ extra_module }}", err);
+          });
           {%- endfor -%}
-          {%- for extra_script in extra_js_es5 -%}
-          window.__haLoadExtraJs("es5", "{{ extra_script }}");
-          {%- endfor -%}
+          if (!window.latestJS) {
+            {%- for extra_script in extra_js_es5 -%}
+            _ls("{{ extra_script }}");
+            {%- endfor -%}
+          }
         };
         if (window.__haScopedRegistryReady) {
           window.__haLoadExtraModules();
