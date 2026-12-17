@@ -7,6 +7,8 @@ export enum ConversationEntityFeature {
   CONTROL = 1,
   AUDIO_INPUT = 2,
   AUDIO_OUTPUT = 4,
+  LIVE = 8,
+  NO_TEXT = 16,
 }
 
 // A conversation entity that hears and speaks itself replaces speech-to-text
@@ -74,6 +76,23 @@ export interface Agent {
   name: string;
   supported_languages: "*" | string[];
 }
+
+// Core refuses text for a conversation entity that takes no text. Such an
+// entity stays in the list while it is selected, so the stored value shows.
+// An agent without a state is not an entity, and takes text.
+export const filterAgentsThatTakeText = (
+  agents: Agent[],
+  states: HomeAssistant["states"],
+  selected?: string
+): Agent[] =>
+  agents.filter((agent) => {
+    const stateObj = states[agent.id];
+    return (
+      agent.id === selected ||
+      !stateObj ||
+      !supportsFeature(stateObj, ConversationEntityFeature.NO_TEXT)
+    );
+  });
 
 export interface AssistDebugResult {
   match: boolean;

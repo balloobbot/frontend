@@ -1,16 +1,21 @@
 import type { ContextType } from "@lit/context";
 import { mdiCog } from "@mdi/js";
+import type { HassEntityStates } from "home-assistant-js-websocket";
 import type { PropertyValues } from "lit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators";
 import { consume } from "../common/decorators/consume";
-import { consumeLocalize } from "../common/decorators/consume-context-entry";
+import {
+  consumeLocalize,
+  consumeStates,
+} from "../common/decorators/consume-context-entry";
 import { fireEvent } from "../common/dom/fire_event";
+import { computeDomain } from "../common/entity/compute_domain";
 import type { LocalizeFunc } from "../common/translations/localize";
 import { debounce } from "../common/util/debounce";
 import { apiContext, configContext, entitiesContext } from "../data/context";
 import type { Agent } from "../data/conversation";
-import { listAgents } from "../data/conversation";
+import { filterAgentsThatTakeText, listAgents } from "../data/conversation";
 import type { EntityConfigFlow } from "../dialogs/config-flow/entity-config-flow";
 import {
   fetchEntityConfigFlow,
@@ -48,6 +53,12 @@ export class HaConversationAgentPicker extends LitElement {
   @consume({ context: entitiesContext, subscribe: true })
   private _entities!: ContextType<typeof entitiesContext>;
 
+  @state()
+  @consumeStates({
+    filter: (entityId) => computeDomain(entityId) === "conversation",
+  })
+  private _states: HassEntityStates = {};
+
   protected render() {
     if (!this._agents) {
       return nothing;
@@ -57,7 +68,11 @@ export class HaConversationAgentPicker extends LitElement {
       value = NONE;
     }
 
-    const options: HaSelectOption[] = this._agents.map((agent) => ({
+    const options: HaSelectOption[] = filterAgentsThatTakeText(
+      this._agents,
+      this._states,
+      this.value
+    ).map((agent) => ({
       value: agent.id,
       label: agent.name,
       disabled:
@@ -146,8 +161,9 @@ export class HaConversationAgentPicker extends LitElement {
 
     if (!this.value && this.required) {
       let defaultValue: string | undefined;
+      const textAgents = filterAgentsThatTakeText(agents, this._states);
       // Select Home Assistant conversation agent if it supports the language
-      for (const agent of this._agents) {
+      for (const agent of textAgents) {
         if (
           agent.id === "conversation.home_assistant" &&
           (!this.language ||
@@ -160,7 +176,7 @@ export class HaConversationAgentPicker extends LitElement {
       }
       if (!defaultValue) {
         // Select the first agent that supports the language
-        for (const agent of this._agents) {
+        for (const agent of textAgents) {
           if (
             agent.supported_languages === "*" ||
             !this.language ||
