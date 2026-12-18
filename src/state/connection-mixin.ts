@@ -11,7 +11,6 @@ import type { PropertyValues } from "lit";
 import type { HASSDomEvent } from "../common/dom/fire_event";
 import { fireEvent } from "../common/dom/fire_event";
 import { computeEntityNameDisplayWithoutContext } from "../common/entity/compute_entity_name_display";
-import { promiseTimeout } from "../common/util/promise-timeout";
 import type { AreaRegistryEntry } from "../data/area/area_registry";
 import { subscribeAreaRegistry } from "../data/area/area_registry";
 import { broadcastConnectionStatus } from "../data/connection-status";
@@ -59,7 +58,7 @@ import { getLocalLanguage } from "../util/common-translation";
 import { fetchWithAuth } from "../util/fetch-with-auth";
 import { getState, storeState } from "../util/ha-pref-storage";
 import hassCallApi, { hassCallApiRaw } from "../util/hass-call-api";
-import { callWS, setDebugConnection } from "../util/websocket";
+import { callWS, pingBackend, setDebugConnection } from "../util/websocket";
 import type { HassBaseEl } from "./hass-base-mixin";
 
 declare global {
@@ -475,22 +474,10 @@ export const connectionMixin = <T extends Constructor<HassBaseEl>>(
     private _startBackendPing() {
       clearInterval(this.__backendPingInterval);
 
-      this.__backendPingInterval = setInterval(() => {
-        if (this.hass?.connected) {
-          // If the backend is busy, or the connection is latent,
-          // it can take more than 10 seconds for the ping to return.
-          // We give it a 15 second timeout to be safe.
-          promiseTimeout(15000, this.hass?.connection.ping()).catch(() => {
-            if (!this.hass?.connected) {
-              return;
-            }
-
-            // eslint-disable-next-line no-console
-            console.log("Websocket died, forcing reconnect...");
-            this.hass?.connection.reconnect(true);
-          });
-        }
-      }, 30000);
+      this.__backendPingInterval = setInterval(
+        () => pingBackend(this.hass!.connection),
+        30000
+      );
     }
 
     private async _refreshBrandsAccessToken() {

@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { navigate } from "../../src/common/navigate";
+import type { HomeAssistant } from "../../src/types";
 import { reloadForUpdate } from "../../src/util/recover-stale-build";
 
 // The theme mixin reads the color scheme when the module loads.
@@ -81,4 +82,39 @@ describe("home-assistant reload for an update", () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(reloadForUpdate).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("home-assistant resume", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([false, true])(
+    "checks a socket that appears open on resume (replaced during ping: %s)",
+    async (replaced) => {
+      const connection = {
+        connected: true,
+        socket: {},
+        suspendReconnectUntil: vi.fn(),
+        ping: vi.fn(() => Promise.race([])),
+        reconnect: vi.fn(),
+      };
+      const el = document.createElement("home-assistant");
+      el.hass = { connection } as unknown as HomeAssistant;
+      el["_onHidden"]();
+      el["_onVisible"]();
+      el["_onVisible"]();
+      expect(connection.ping).toHaveBeenCalledTimes(1);
+
+      if (replaced) {
+        connection.socket = {};
+      }
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(connection.reconnect.mock.calls).toEqual(replaced ? [] : [[true]]);
+    }
+  );
 });

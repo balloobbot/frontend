@@ -61,7 +61,7 @@ describe("connection mixin backend ping", () => {
     const element = new ConnectionElement();
     element.hass = {
       connected: true,
-      connection: { ping },
+      connection: { connected: true, ping },
       callWS: vi.fn(() => Promise.resolve({})),
     } as unknown as HomeAssistant;
 

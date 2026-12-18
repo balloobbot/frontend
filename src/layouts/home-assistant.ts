@@ -33,6 +33,7 @@ import {
   registerServiceWorker,
   supportsServiceWorker,
 } from "../util/register-service-worker";
+import { pingBackend } from "../util/websocket";
 import "./ha-init-page";
 import "./home-assistant-main";
 
@@ -494,6 +495,8 @@ export class HomeAssistantAppEl extends QuickBarMixin(HassElement) {
     if (this._visiblePromiseResolve) {
       this._visiblePromiseResolve();
       this._visiblePromiseResolve = undefined;
+      // A frozen WebView can miss the socket closing during a reboot.
+      pingBackend(this.hass!.connection);
     }
   }
 
