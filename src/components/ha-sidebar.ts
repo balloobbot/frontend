@@ -259,9 +259,10 @@ class HaSidebar extends ScrollableFadeMixin(LitElement) {
       enabled: this._isAdmin,
       subscribe: (connection) =>
         subscribeSystemState(connection, (systemState) => {
-          this._restartRequired =
-            systemState.home_assistant_restart_required ||
-            systemState.host_reboot_required;
+          this._restartRequired = Boolean(
+            systemState?.home_assistant_restart_required ||
+            systemState?.host_reboot_required
+          );
         }),
     });
   }

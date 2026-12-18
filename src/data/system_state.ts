@@ -10,22 +10,37 @@ export interface SystemState {
   host_reboot_required: boolean;
 }
 
-const subscribeSystemStateUpdates = (
+const subscribeSystemStateUpdates = async (
   conn: Connection,
-  store: Store<SystemState>
-) =>
-  conn.subscribeMessage<SystemState>(
+  store: Store<SystemState | undefined>
+) => {
+  const unsubscribe = await conn.subscribeMessage<SystemState>(
     (systemState) => store.setState(systemState, true),
     { type: "subscribe_system_state" }
   );
 
+  // A reboot can clear the flag while the app is in the background.
+  const invalidate = () => store.setState(undefined, true);
+  conn.addEventListener("disconnected", invalidate);
+  return () => {
+    conn.removeEventListener("disconnected", invalidate);
+    unsubscribe();
+  };
+};
+
 export const subscribeSystemState = (
   conn: Connection,
-  onChange: (systemState: SystemState) => void
-): UnsubscribeFunc =>
-  getCollection<SystemState>(
+  onChange: (systemState: SystemState | undefined) => void
+): UnsubscribeFunc => {
+  const collection = getCollection<SystemState | undefined>(
     conn,
     "_systemState",
     undefined,
     subscribeSystemStateUpdates
-  ).subscribe(onChange);
+  );
+  // A cached panel may have been detached when the connection dropped.
+  if (collection.state === undefined) {
+    onChange(undefined);
+  }
+  return collection.subscribe(onChange);
+};
